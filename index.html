@@ -1,0 +1,179 @@
+<!doctype html>
+
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Absen Jenguk Cantika</title>
+<style>
+  :root { --bg:#f7f7f8; --card:#ffffff; --ink:#0f172a; --muted:#6b7280; --accent:#10b981; --danger:#ef4444; --ring:#a7f3d0; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+    color: var(--ink); background: radial-gradient(1200px 800px at 100% -50%, #e6fff5 0%, transparent 60%), var(--bg);
+    display: grid; place-items: center; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 560px; background: var(--card); border: 1px solid #e5e7eb; border-radius: 20px;
+    padding: 24px; box-shadow: 0 10px 30px rgba(2,6,23,.08);
+  }
+  .brand { display:flex; align-items:center; gap:10px; margin-bottom: 14px; }
+  .brand .dot { width:10px; height:10px; border-radius:999px; background: var(--accent); box-shadow: 0 0 0 6px var(--ring); }
+  h1 { font-size: 20px; margin: 0; }
+  p.lead { margin: 6px 0 18px; color: var(--muted); font-size: 14px; }
+  form { display: grid; gap: 14px; }
+  label { display: block; font-size: 13px; color: #374151; margin-bottom: 6px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; padding: 12px 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; color: var(--ink);
+    outline: none; transition: border .15s ease, box-shadow .15s ease;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--ring); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .radio-group { display: flex; gap: 10px; }
+  .radio-chip { display:flex; align-items:center; gap:8px; padding:10px 12px; border:1px solid #e5e7eb; border-radius:12px; cursor:pointer; user-select:none; }
+  .radio-chip input { accent-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .hidden { display: none; }
+  .actions { display:flex; gap:10px; align-items:center; }
+  button {
+    padding: 12px 16px; border: none; border-radius: 12px; cursor: pointer; font-weight: 600;
+  }
+  .btn-primary { background: var(--accent); color:#053626; }
+  .btn-primary:disabled { opacity:.6; cursor:not-allowed; }
+  .btn-reset { background:#f3f4f6; color:#111827; }
+  .status { margin-top:10px; font-size:14px; }
+  .ok { color: #065f46; }
+  .err { color: var(--danger); }
+  .footer { margin-top: 16px; font-size: 12px; color: var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <div class="brand"><span class="dot" aria-hidden="true"></span><h1 id="title">Absen Jenguk Cantika</h1></div>
+    <p class="lead">Kirim absensi langsung ke bot Telegram. Pilih <strong>Hadir</strong> atau <strong>Tidak Hadir</strong>. Jika tidak hadir, tulis alasannya.</p><form id="absenForm" novalidate>
+  <div>
+    <label for="nama">NAMA</label>
+    <input id="nama" name="nama" type="text" autocomplete="name" placeholder="Mis. Azzam Putra" required />
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="noabsen">NO ABSEN</label>
+      <input id="noabsen" name="noabsen" type="number" inputmode="numeric" placeholder="Mis. 07" required />
+    </div>
+    <div>
+      <label for="kelas">KELAS</label>
+      <input id="kelas" name="kelas" type="text" placeholder="Mis. 7G" required />
+    </div>
+  </div>
+
+  <div>
+    <label>Status Kehadiran</label>
+    <div class="radio-group" role="radiogroup" aria-label="Status Kehadiran">
+      <label class="radio-chip"><input type="radio" name="status" value="Hadir" required /> Hadir</label>
+      <label class="radio-chip"><input type="radio" name="status" value="Tidak Hadir" required /> Tidak Hadir</label>
+    </div>
+    <div class="hint">Jika memilih "Tidak Hadir", kolom alasan akan muncul.</div>
+  </div>
+
+  <div id="alasanWrap" class="hidden">
+    <label for="alasan">Alasan Tidak Hadir</label>
+    <textarea id="alasan" name="alasan" rows="3" placeholder="Tulis alasan tidak hadir"></textarea>
+  </div>
+
+  <div class="actions">
+    <button id="submitBtn" class="btn-primary" type="submit">Kirim ke Telegram</button>
+    <button class="btn-reset" type="reset">Reset</button>
+  </div>
+  <div id="statusMsg" class="status" aria-live="polite"></div>
+</form>
+
+<div class="footer">Catatan: Token bot disimpan di sisi klien. Untuk produksi, gunakan server/proxy agar token aman.</div>
+
+  </main><script>
+  (function(){
+    const TOKEN = "7954424570:AAEvp947VIFz-Ze_A57WJbk5dwiPha20kHA"; // ⚠️ Token tampil di klien (gunakan server/proxy untuk keamanan produksi)
+    const CHAT_ID = "6658188102"; // User ID penerima
+    const API_URL = `https://api.telegram.org/bot${TOKEN}/sendMessage`;
+
+    const form = document.getElementById('absenForm');
+    const alasanWrap = document.getElementById('alasanWrap');
+    const alasan = document.getElementById('alasan');
+    const statusMsg = document.getElementById('statusMsg');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('change', (e) => {
+      if (e.target.name === 'status') {
+        const isTidak = e.target.value === 'Tidak Hadir';
+        alasanWrap.classList.toggle('hidden', !isTidak);
+        alasan.required = isTidak;
+      }
+    });
+
+    form.addEventListener('reset', () => {
+      alasanWrap.classList.add('hidden');
+      alasan.required = false;
+      statusMsg.textContent = '';
+      statusMsg.className = 'status';
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusMsg.textContent = '';
+      statusMsg.className = 'status';
+
+      const nama = form.nama.value.trim();
+      const noabsen = form.noabsen.value.trim();
+      const kelas = form.kelas.value.trim();
+      const status = (form.status.value || '').trim();
+      const alasanText = alasan.value.trim();
+
+      // Validasi sederhana
+      if (!nama || !noabsen || !kelas || !status || (status === 'Tidak Hadir' && !alasanText)) {
+        statusMsg.textContent = 'Lengkapi semua kolom yang wajib diisi.';
+        statusMsg.classList.add('err');
+        return;
+      }
+
+      // Susun pesan sesuai format permintaan
+      let text = '';
+      if (status === 'Hadir') {
+        text = `Nama: ${nama}\nKelas: ${kelas}\nStatus: HADIR`;
+      } else {
+        text = `Nama: ${nama}\nKelas: ${kelas}\nStatus: TIDAK HADIR\nAlasan: ${alasanText}`;
+      }
+
+      // Opsional: tambahkan catatan internal No Absen pada akhir pesan (komentar). Nonaktifkan agar sesuai format persis.
+      // text += `\n(No Absen: ${noabsen})`;
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Mengirim…';
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: CHAT_ID, text })
+        });
+        const data = await resp.json();
+        if (data.ok) {
+          statusMsg.textContent = '✅ Terkirim ke Telegram.';
+          statusMsg.classList.add('ok');
+          form.reset();
+          alasanWrap.classList.add('hidden');
+          alasan.required = false;
+        } else {
+          throw new Error(data.description || 'Gagal mengirim.');
+        }
+      } catch (err) {
+        statusMsg.textContent = '❌ ' + (err.message || 'Gagal mengirim pesan. Periksa koneksi/token.');
+        statusMsg.classList.add('err');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Kirim ke Telegram';
+      }
+    });
+  })();
+</script></body>
+</html>
